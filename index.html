@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Accessible Pro Scientific Calculator - Enhanced</title>
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.24.1/full/pyodide.js"></script>
+    <style>
+        :root {
+            --bg-color: #f0f2f5;
+            --container-bg: #ffffff;
+            --console-bg: #1e1e1e;
+            --console-text: #d4d4d4;
+            --primary-blue: #007bff;
+            --success-green: #28a745;
+            --danger-red: #dc3545;
+            --accent-purple: #6f42c1;
+            --manual-gold: #d4a017;
+            --border-color: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .calc-card {
+            width: 95%;
+            max-width: 1400px;
+            background: var(--container-bg);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            height: 95vh;
+        }
+
+        .intro-section {
+            background: #eef2f7;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border-left: 5px solid var(--primary-blue);
+            overflow-y: auto;
+            max-height: 250px;
+        }
+
+        .intro-section h2 { margin-top: 0; font-size: 1.2rem; }
+        .intro-section p { font-size: 0.9rem; margin: 5px 0; }
+        .command-list-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            font-size: 0.85rem;
+            margin-top: 10px;
+        }
+
+        .screens-container {
+            display: flex;
+            flex-direction: row;
+            flex-grow: 1;
+            gap: 15px;
+            margin-bottom: 15px;
+            min-height: 0;
+        }
+
+        .screen-column {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .middle-column {
+            flex: 0 0 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .input-row { 
+            display: flex; 
+            flex-direction: column;
+            background: #fff;
+            border: 2px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px;
+        }
+        
+        .prompt-text {
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-weight: bold;
+            color: var(--primary-blue);
+            margin-bottom: 5px;
+        }
+
+        #math-input { 
+            width: 100%;
+            padding: 12px; 
+            font-size: 18px; 
+            border: 1px solid #ccc; 
+            border-radius: 4px;
+            outline: none;
+            font-family: 'Consolas', 'Courier New', monospace;
+            box-sizing: border-box;
+        }
+
+        #math-input:focus { background-color: #f8f9fa; border-color: var(--primary-blue); }
+
+        #output-screen {
+            flex-grow: 1;
+            background: var(--console-bg);
+            color: var(--console-text);
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            overflow-y: auto;
+            border: 2px solid var(--border-color);
+            font-size: 1.1rem;
+            white-space: pre-wrap;
+        }
+
+        #output-screen:focus { outline: 3px solid #ffc107; outline-offset: 2px; }
+
+        #figure-screen {
+            flex-grow: 1;
+            background: #fff;
+            border: 2px solid var(--primary-blue);
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .plot-image { width: 100%; height: 100%; object-fit: contain; }
+
+        .button-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 10px;
+        }
+
+        button { 
+            padding: 12px; 
+            border: none; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            font-weight: 600; 
+            color: white; 
+            transition: opacity 0.2s; 
+        }
+        button:hover { opacity: 0.9; }
+        button:focus { outline: 3px solid #ffc107; outline-offset: 2px; }
+        button:disabled { background: #ccc !important; cursor: not-allowed; }
+        
+        .btn-calc { background: var(--success-green); width: 100%; margin-top: 5px; }
+        .btn-clear { background: #e67e22; }
+        .btn-clear-all { background: var(--danger-red); }
+        .btn-copy { background: #17a2b8; }
+        .btn-down-hist { background: var(--accent-purple); }
+        .btn-down-man { background: var(--manual-gold); }
+        .btn-down-fig { background: var(--primary-blue); width: 100%; }
+
+        .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+    </style>
+</head>
+<body>
+
+<div id="live-announcer" class="sr-only" aria-live="assertive"></div>
+
+<main class="calc-card">
+    <h1 class="sr-only">Accessible Pro Scientific Calculator</h1>
+    
+    <section class="intro-section" role="region" aria-label="Quick Reference Manual">
+        <h2>Documentation & Advanced Commands</h2>
+        <p><i>Standard variables: x, y, z, t, s. Use <b>Ctrl+M</b> to jump to input.</i></p>
+        <div class="command-list-grid">
+            <div><b>integrate(f, x)</b>: Indefinite</div>
+            <div><b>integrate(f, (x, a, b))</b>: Definite</div>
+            <div><b>dsolve(Eq(y(t).diff(t), f), y(t))</b>: ODE</div>
+            <div><b>series(f, x, 0, 5)</b>: Expansion</div>
+            <div><b>f.subs(x, a)</b>: Substitution</div>
+            <div><b>limit(f, x, oo)</b>: Infinity</div>
+            <div><b>solveset(eq, x)</b>: Robust Solve</div>
+            <div><b>dot(v1, v2) / cross(v1, v2)</b>: Vectors</div>
+            <div><b>transpose(m) / rank(m)</b>: Matrix</div>
+            <div><b>laplace(f) / inv_laplace(f)</b>: Transforms</div>
+            <div><b>apart(expr) / simplify(expr)</b>: Algebra</div>
+            <div><b>plot(f, xmin, xmax)</b>: Visuals</div>
+            <div><b>mean / std / var_stat</b>: Statistics</div>
+            <div><b>eig(m) / det(m) / inv(m)</b>: LinAlg</div>
+            <div><b># comment</b>: Save to history</div>
+        </div>
+    </section>
+
+    <div id="status-indicator" class="sr-only">Loading Engine...</div>
+
+    <div class="screens-container">
+        <section class="screen-column">
+            <div id="output-screen" role="region" aria-label="Output Screen" tabindex="0">
+                <div id="result-content">Engine initializing. Please wait...</div>
+            </div>
+        </section>
+
+        <section class="middle-column">
+            <div class="input-row">
+                <label for="math-input" class="prompt-text">math&gt;&gt;&gt;</label>
+                <input type="text" id="math-input" aria-label="Math expression input" disabled>
+                <button class="btn-calc" id="btn-calc" onclick="evaluateInput()" disabled>1. Calculate</button>
+            </div>
+            <button class="btn-clear" onclick="clearScreens()">2. Clear Screens</button>
+            <button class="btn-copy" onclick="copyScreen()">3. Copy Result</button>
+        </section>
+
+        <section class="screen-column">
+            <div id="figure-screen" role="region" aria-label="Figure Screen" tabindex="0">
+                <span id="figure-placeholder" style="color: #666;">No figure generated.</span>
+            </div>
+            <button class="btn-down-fig" id="btn-down-fig" onclick="downloadFigure()" disabled>4. Download Figure</button>
+        </section>
+    </div>
+
+    <div class="button-grid">
+        <button class="btn-clear-all" onclick="clearHistory()">5. Reset Workspace</button>
+        <button class="btn-down-hist" onclick="downloadHistory()">6. Download History</button>
+        <button class="btn-down-man" onclick="downloadManual()">7. Download Manual</button>
+    </div>
+</main>
+
+<script type="text/python" id="python-engine-code">
+import sympy
+from sympy import *
+from sympy.abc import s
+from sympy.parsing.sympy_parser import parse_expr, standard_transformations, implicit_multiplication_application, convert_xor
+import numpy as np
+import io, base64
+import matplotlib.pyplot as plt
+import warnings
+warnings.filterwarnings("ignore")
+
+transformations = standard_transformations + (implicit_multiplication_application, convert_xor)
+
+# Initialize strictly symbolic variables
+x, y, z, t = symbols('x y z t')
+# Function placeholders for ODEs
+f_func = Function('f')
+g_func = Function('g')
+y_func = Function('y')
+
+# Enhanced to_np to handle SymPy constants like pi and e seamlessly
+def to_np(m_input):
+    if isinstance(m_input, Matrix): m_list = m_input.tolist()
+    elif hasattr(m_input, 'tolist'): m_list = m_input.tolist()
+    elif isinstance(m_input, (list, tuple)): m_list = m_input
+    else: m_list = [m_input]
+        
+    def eval_val(val):
+        if hasattr(val, 'evalf'): val = val.evalf()
+        return float(val)
+        
+    def recurse(arr):
+        if isinstance(arr, (list, tuple)): return [recurse(i) for i in arr]
+        return eval_val(arr)
+        
+    return np.array(recurse(m_list), dtype=float)
+
+def is_symbolic_array(arr):
+    if isinstance(arr, Matrix): return True
+    if isinstance(arr, Expr): return not arr.is_number
+    if isinstance(arr, (list, tuple)):
+        for item in arr:
+            if is_symbolic_array(item): return True
+    return False
+
+# Transforms & Fractions
+def laplace(f_expr):
+    try: return laplace_transform(f_expr, t, s, noconds=True)
+    except Exception as e: return f"__ERROR__LaplaceError: {str(e)}"
+
+def inv_laplace(f_expr):
+    try: return inverse_laplace_transform(f_expr, s, t)
+    except Exception as e: return f"__ERROR__InvLaplaceError: {str(e)}"
+
+def part_frac(expr):
+    try: return apart(expr)
+    except Exception as e: return f"__ERROR__ApartError: {str(e)}"
+
+# Smart Vector Operations
+def smart_dot(v1, v2):
+    if is_symbolic_array(v1) or is_symbolic_array(v2):
+        return Matrix(v1).dot(Matrix(v2))
+    return np.dot(to_np(v1), to_np(v2))
+
+def smart_cross(v1, v2):
+    if is_symbolic_array(v1) or is_symbolic_array(v2):
+        return list(Matrix(v1).cross(Matrix(v2)))
+    return np.cross(to_np(v1), to_np(v2)).tolist()
+
+# Stats for Numerical Arrays
+def mean(data): return np.mean(to_np(data))
+def median(data): return np.median(to_np(data))
+def std(data): return np.std(to_np(data))
+def var_stat(data): return np.var(to_np(data))
+def quantile(data, q): return np.quantile(to_np(data), q)
+
+# Smart Matrix Functions
+def smart_det(m_input):
+    try:
+        if is_symbolic_array(m_input): return Matrix(m_input).det()
+        return np.linalg.det(to_np(m_input))
+    except Exception as e: return f"__ERROR__DetError: {str(e)}"
+
+def smart_inv(m_input):
+    try:
+        if is_symbolic_array(m_input): return Matrix(m_input).inv()
+        return np.linalg.inv(to_np(m_input)).tolist()
+    except Exception as e: return f"__ERROR__InvError: {str(e)}"
+
+def smart_eig(m_input):
+    try:
+        if is_symbolic_array(m_input): return Matrix(m_input).eigenvals()
+        w, v = np.linalg.eig(to_np(m_input))
+        return {"eigenvalues": w.tolist(), "eigenvectors": v.tolist()}
+    except Exception as e: return f"__ERROR__EigError: {str(e)}"
+
+def lu_decomp(m_input):
+    try:
+        m = Matrix(m_input)
+        L, U, p = m.LUdecomposition()
+        return L, U
+    except Exception as e: return f"__ERROR__LUError: {str(e)}"
+
+def smart_transpose(m_input):
+    if is_symbolic_array(m_input): return Matrix(m_input).T
+    return np.transpose(to_np(m_input)).tolist()
+
+def smart_rank(m_input):
+    if is_symbolic_array(m_input): return Matrix(m_input).rank()
+    return np.linalg.matrix_rank(to_np(m_input))
+
+# Calculus & Advanced Math
+def grad(f, *variables): return [diff(f, v) for v in variables]
+def divergent(f_vec, *variables): return sum(diff(f_vec[i], variables[i]) for i in range(len(variables)))
+def curl(f_vec, x_v, y_v, z_v):
+    f1, f2, f3 = f_vec
+    return [diff(f3, y_v) - diff(f2, z_v), diff(f1, z_v) - diff(f3, x_v), diff(f2, x_v) - diff(f1, y_v)]
+
+def n_integrate(expr, var, a, b):
+    try: return Integral(expr, (var, a, b)).evalf()
+    except Exception as e: return f"__ERROR__NIntegrateError: {str(e)}"
+
+def nPr(n, r): return factorial(n) / factorial(n-r)
+def nCr(n, r): return factorial(n) / (factorial(r) * factorial(n-r))
+
+class FigureObject:
+    def __init__(self, b64, desc):
+        self.b64, self.desc = b64, desc
+    def get_plot_string(self): return f"__PLOT__{self.b64}__DESC__{self.desc}"
+    def __repr__(self): return f"<FigureObject: {self.desc}>"
+
+def analyze_symbolic(expr, xmin, xmax):
+    try:
+        f_prime = diff(expr, x)
+        critical_pts = solve(f_prime, x)
+        turning_pts = [p.evalf() for p in critical_pts if p.is_real and xmin <= p <= xmax]
+        x_vals = np.linspace(float(xmin), float(xmax), 500)
+        f_num = lambdify(x, expr, modules=["numpy"])
+        y_vals = f_num(x_vals)
+        ymin, ymax = np.min(y_vals), np.max(y_vals)
+        mid = (xmin + xmax) / 2
+        slope = f_prime.subs(x, mid).evalf()
+        trend = "Increasing" if slope > 0 else "Decreasing" if slope < 0 else "Constant"
+        desc = f"Y ranges from {ymin:.2f} to {ymax:.2f}. "
+        if turning_pts: desc += f"Turning points at x = {', '.join([str(round(p, 2)) for p in turning_pts])}. "
+        desc += f"General trend is {trend}."
+        return desc
+    except: return "Numerical range analysis completed."
+
+def plot_fun(exprs, xmin, xmax, points=200):
+    try:
+        xmin = float(sympify(xmin).evalf())
+        xmax = float(sympify(xmax).evalf())
+    except: pass
+    x_vals = np.linspace(float(xmin), float(xmax), points)
+    expr_list = exprs if isinstance(exprs, (list, tuple)) else [exprs]
+    fig, ax = plt.subplots(figsize=(5, 5))
+    notes = []
+    for e in expr_list:
+        f_num = lambdify(x, e, modules=["numpy"])
+        y_v = f_num(x_vals)
+        ax.plot(x_vals, y_v, label=f"y = {str(e)}")
+        notes.append(f"Func {e}: " + analyze_symbolic(e, xmin, xmax))
+    ax.grid(True)
+    if len(expr_list) > 1: ax.legend()
+    buf = io.BytesIO()
+    plt.savefig(buf, format='png', bbox_inches='tight')
+    img_b64 = base64.b64encode(buf.getvalue()).decode('utf-8')
+    plt.close(fig)
+    return FigureObject(img_b64, "Symbolic Plot: " + " ".join(notes))
+
+def num_plot(x_vals, y_inputs):
+    x_arr = to_np(x_vals)
+    y_list = y_inputs if isinstance(y_inputs, (list, tuple)) and (not len(y_inputs) or isinstance(y_inputs[0], (list, tuple, np.ndarray))) else [y_inputs]
+    fig, ax = plt.subplots(figsize=(5, 5))
+    stats = []
+    for i, y_raw in enumerate(y_list):
+        y_arr = to_np(y_raw)
+        ax.plot(x_arr, y_arr, label=f"Line {i+1}")
+        stats.append(f"L{i+1} Y: {np.min(y_arr):.2f}-{np.max(y_arr):.2f}")
+    ax.grid(True)
+    if len(y_list) > 1: ax.legend()
+    buf = io.BytesIO()
+    plt.savefig(buf, format='png', bbox_inches='tight')
+    img_b64 = base64.b64encode(buf.getvalue()).decode('utf-8')
+    plt.close(fig)
+    return FigureObject(img_b64, f"Numerical Plot. X: {np.min(x_arr):.2f}-{np.max(x_arr):.2f}. " + "; ".join(stats))
+
+def smart_plot(arg1, *args, **kwargs):
+    if isinstance(arg1, (list, tuple, np.ndarray)) and len(arg1) > 0 and not isinstance(arg1[0], (Symbol, Expr)):
+        return num_plot(arg1, *args, **kwargs)
+    return plot_fun(arg1, *args, **kwargs)
+
+def setup_env():
+    global math_env, initial_keys, initial_state
+    
+    def make_smart_func(sym_f, num_f):
+        def smart_func(*args):
+            if any(isinstance(arg, (Symbol, Expr)) for arg in args): return sym_f(*args)
+            try: return num_f(*args)
+            except: return sym_f(*args)
+        return smart_func
+
+    def smart_linspace(start, stop, num=50, **kwargs):
+        s1 = float(start.evalf()) if hasattr(start, 'evalf') else float(start)
+        s2 = float(stop.evalf()) if hasattr(stop, 'evalf') else float(stop)
+        return np.linspace(s1, s2, int(num), **kwargs)
+
+    class VarsCommand:
+        def __repr__(self):
+            user_keys = []
+            for k, v in math_env.items():
+                if k in ['ans', 'vars']: continue
+                if k not in initial_keys or v is not initial_state.get(k):
+                    user_keys.append(k)
+            if not user_keys: return "No user variables."
+            out = ["Workspace:"]
+            for k in sorted(user_keys):
+                val = math_env[k]
+                if isinstance(val, Expr): type_str = "Expression"
+                elif isinstance(val, (list, tuple, np.ndarray)): type_str = "Array"
+                elif isinstance(val, FigureObject): type_str = "Figure"
+                elif isinstance(val, (int, float)): type_str = "Number"
+                else: type_str = type(val).__name__
+                out.append(f"{k}: {type_str}")
+            return "\n".join(out)
+
+    math_env = {
+        'x': x, 'y': y, 'z': z, 't': t, 's': s, 'pi': sympy.pi, 'e': sympy.exp(1), 'oo': oo,
+        'f': f_func, 'g': g_func, 'y_func': y_func,
+        'ans': 0, 'plot': smart_plot, 'plot_fun': plot_fun, 'vars': VarsCommand(),
+        'laplace': laplace, 'inv_laplace': inv_laplace, 'apart': part_frac,
+        'mean': mean, 'median': median, 'std': std, 'quantile': quantile, 'var_stat': var_stat,
+        'grad': grad, 'divergent': divergent, 'curl': curl, 'n_integrate': n_integrate,
+        'dot': smart_dot, 'cross': smart_cross, 'transpose': smart_transpose, 'rank': smart_rank,
+        'nPr': nPr, 'nCr': nCr, 'eig': smart_eig, 'det': smart_det, 'inv': smart_inv, 'lu': lu_decomp,
+        'Matrix': Matrix, 'linspace': smart_linspace, 'np': np, 'Eq': Eq
+    }
+    
+    for k, v in sympy.__dict__.items():
+        if not k.startswith('_') and k not in math_env: math_env[k] = v
+        
+    for func_name in ['sin', 'cos', 'tan', 'exp', 'log', 'sqrt', 'asin', 'acos', 'atan']:
+        sf, nf = getattr(sympy, func_name, None), getattr(np, func_name, None)
+        if sf and nf: math_env[func_name] = make_smart_func(sf, nf)
+        
+    initial_keys = set(math_env.keys())
+    initial_state = dict(math_env)
+
+def run_tests():
+    try:
+        t1 = f"Laplace: {laplace(exp(t))}"
+        t2 = f"Integrate: {integrate(sin(x), x)}"
+        t3 = f"ODE: {dsolve(Eq(y_func(t).diff(t), y_func(t)), y_func(t))}"
+        t4 = f"Series: {series(exp(x), x, 0, 3)}"
+        return f"SYSTEM TESTS PASSED:\n{t1}\n{t2}\n{t3}\n{t4}"
+    except Exception as e: return f"Test Failed: {str(e)}"
+
+setup_env()
+
+def process_input(raw_str):
+    global math_env
+    commands = [c.strip() for c in raw_str.split(';') if c.strip()]
+    results = []
+    last_fig = None
+
+    for cmd in commands:
+        if cmd.startswith('#'):
+            results.append(f"__NOTE__{cmd[1:].strip()}")
+            continue
+        try:
+            if "=" in cmd and not any(o in cmd for o in ["==", ">=", "<=", "!="]):
+                target, expr_str = cmd.split("=", 1)
+                target = target.strip()
+                val = eval(expr_str, globals(), math_env)
+                if target.startswith("[") and target.endswith("]"):
+                    names = [n.strip() for n in target[1:-1].split(",")]
+                    for i, name in enumerate(names): math_env[name] = val[i]
+                    results.append(f"Saved: {', '.join(names)}")
+                else:
+                    math_env[target] = val
+                    results.append(f"Saved: {target}")
+                    if isinstance(val, FigureObject): last_fig = val
+                continue
+            
+            try: res = eval(cmd, globals(), math_env)
+            except: res = parse_expr(cmd, transformations=transformations, local_dict=math_env)
+            
+            math_env['ans'] = res
+            if hasattr(res, 'doit'): res = res.doit()
+            
+            if isinstance(res, FigureObject):
+                last_fig = res
+                results.append("Figure processed.")
+            elif isinstance(res, (np.ndarray, list, tuple, Matrix, dict)):
+                results.append(str(res))
+            else:
+                try: results.append(format(float(res.evalf()), ".10f").rstrip('0').rstrip('.'))
+                except: results.append(str(res))
+        except Exception as e:
+            results.append(f"__ERROR__{type(e).__name__}: {str(e)}")
+
+    if last_fig and not any("__ERROR__" in r for r in results):
+        return f"{'| '.join(results)}\n{last_fig.get_plot_string()}"
+    return "\n".join(results)
+</script>
+
+<script>
+    let pyodide;
+    let fullHistory = [];
+    let commandHistory = [];
+    let historyPointer = -1;
+    let currentPlotData = null;
+
+    document.addEventListener('keydown', function(e) {
+        if (e.ctrlKey && e.key.toLowerCase() === 'm') {
+            e.preventDefault();
+            const input = document.getElementById('math-input');
+            input.value = ""; 
+            historyPointer = commandHistory.length;
+            input.focus();
+            announce("Enter the math expression");
+        }
+    });
+
+    document.getElementById('math-input').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            evaluateInput();
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (historyPointer > 0) { historyPointer--; this.value = commandHistory[historyPointer]; }
+        } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (historyPointer < commandHistory.length - 1) { historyPointer++; this.value = commandHistory[historyPointer]; }
+            else { historyPointer = commandHistory.length; this.value = ""; }
+        }
+    });
+
+    async function init() {
+        pyodide = await loadPyodide();
+        await pyodide.loadPackage(["numpy", "sympy", "matplotlib"]);
+        await pyodide.runPythonAsync(document.getElementById('python-engine-code').textContent);
+        const testLogs = await pyodide.runPythonAsync(`run_tests()`);
+        document.getElementById('result-content').innerText = testLogs;
+        document.getElementById('status-indicator').innerText = "Ready";
+        document.getElementById('math-input').disabled = false;
+        document.getElementById('btn-calc').disabled = false;
+        document.getElementById('math-input').focus();
+        announce("Engine Ready. Focus is on input.");
+    }
+
+    async function evaluateInput() {
+        const inputField = document.getElementById('math-input');
+        const val = inputField.value.trim();
+        if(!val) return;
+
+        if (commandHistory[commandHistory.length - 1] !== val) commandHistory.push(val);
+        historyPointer = commandHistory.length;
+
+        try {
+            const result = await pyodide.runPythonAsync(`process_input("${val.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}")`);
+            const output = document.getElementById('result-content');
+            const figScreen = document.getElementById('figure-screen');
+            
+            if(result.startsWith('__ERROR__')) {
+                output.innerText = result.replace('__ERROR__', '');
+                announce("Error: " + output.innerText);
+            } else if(result.includes('__PLOT__')) {
+                const mainParts = result.split('__PLOT__');
+                const textOutput = mainParts[0].trim();
+                const parts = mainParts[1].split('__DESC__');
+                currentPlotData = parts[0];
+                const plotDesc = parts[1] || "Plot generated.";
+                output.innerText = (textOutput ? textOutput + "\n\n" : "") + "Analysis: " + plotDesc;
+                figScreen.innerHTML = `<img src="data:image/png;base64,${currentPlotData}" class="plot-image" alt="${plotDesc}">`;
+                document.getElementById('btn-down-fig').disabled = false;
+                announce("Plot generated. " + plotDesc);
+            } else if(result.startsWith('__NOTE__')) {
+                const note = result.replace('__NOTE__', '');
+                output.innerText = "Note Saved: " + note;
+                fullHistory.push(`Note: ${note}\n---\n`);
+            } else {
+                output.innerText = result;
+                announce("Result: " + result);
+            }
+            if (!result.startsWith('__NOTE__')) fullHistory.push(`Cmd: ${val}\nOut: ${output.innerText}\n---\n`);
+            inputField.value = "";
+            document.getElementById('output-screen').focus();
+        } catch(e) { announce("System Error"); }
+    }
+
+    function announce(msg) {
+        const a = document.getElementById('live-announcer');
+        a.innerText = "";
+        setTimeout(() => { a.innerText = msg; }, 50);
+    }
+
+    function clearScreens() {
+        document.getElementById('result-content').innerText = "Cleared.";
+        document.getElementById('figure-screen').innerHTML = "<span>No figure.</span>";
+        document.getElementById('btn-down-fig').disabled = true;
+        document.getElementById('math-input').focus();
+    }
+
+    async function clearHistory() {
+        clearScreens();
+        await pyodide.runPythonAsync("setup_env()");
+        fullHistory = []; commandHistory = []; historyPointer = -1;
+        announce("Workspace reset.");
+    }
+
+    function copyScreen() {
+        navigator.clipboard.writeText(document.getElementById('result-content').innerText).then(() => announce("Copied."));
+    }
+
+    function downloadHistory() {
+        const blob = new Blob([fullHistory.join('')], {type:'text/plain'});
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download='history.txt'; a.click();
+    }
+
+    function downloadManual() {
+        const manual = `# Accessible Pro Scientific Calculator - User Manual\n\n` +
+            `## 1. Core Functions & Accessibility\n` +
+            `- **Ctrl+M**: Reset input and focus for screen readers.\n` +
+            `- **vars**: List all current variables in memory.\n` +
+            `- **# [Text]**: Save a text note to your session history.\n\n` +
+            `## 2. Advanced Calculus & Differential Equations\n` +
+            `- **integrate(f, x)**: Indefinite integral. Ex: \`integrate(x**2, x)\`\n` +
+            `- **integrate(f, (x, a, b))**: Definite integral. Ex: \`integrate(exp(-x), (x, 0, oo))\`\n` +
+            `- **dsolve(Eq, func)**: Solve ODEs. Ex: \`dsolve(Eq(y_func(t).diff(t), 5*y_func(t)), y_func(t))\`\n` +
+            `- **series(f, x, point, order)**: Taylor expansion. Ex: \`series(sin(x), x, 0, 6)\`\n` +
+            `- **limit(f, x, target)**: Calculus limit. Ex: \`limit(sin(x)/x, x, 0)\`\n\n` +
+            `## 3. Symbolic Algebra\n` +
+            `- **Substitution**: Use \`.subs(old, new)\`. Ex: \`f = x**2 + 1; f.subs(x, 3)\`\n` +
+            `- **solveset(eq, x)**: Find all solutions for an equation. Ex: \`solveset(x**2 - 1, x)\`\n` +
+            `- **laplace / inv_laplace**: Process circuit or control equations.\n\n` +
+            `## 4. Enhanced Linear Algebra (NumPy & SymPy)\n` +
+            `- **transpose(m)**: Flip matrix dimensions.\n` +
+            `- **rank(m)**: Find matrix rank.\n` +
+            `- **dot(v1, v2) / cross(v1, v2)**: Standard vector operations.\n` +
+            `- **eig(m)**: Eigenvalues and eigenvectors.\n\n` +
+            `## 5. Plotting\n` +
+            `- **plot(f, min, max)**: Symbolic function analysis. Ex: \`plot(cos(x), -pi, pi)\`\n`;
+        const blob = new Blob([manual], {type:'text/markdown'});
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download='Manual.md'; a.click();
+    }
+
+    function downloadFigure() {
+        if (!currentPlotData) return;
+        const a = document.createElement('a'); a.href = "data:image/png;base64," + currentPlotData; a.download = 'plot.png'; a.click();
+    }
+    window.onload = init;
+</script>
+</body>
+</html>
